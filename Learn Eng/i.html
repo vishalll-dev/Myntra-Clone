@@ -1,259 +1,147 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Seedhi Baat</title>
-    <style>
-        :root {
-            --bg: #eef3f1;
-            --card: #fff;
-            --ink: #14302b;
-            --line: #cbdad5;
-            --me: #0f6b5c
-        }
-
-        * {
-            box-sizing: border-box
-        }
-
-        body {
-            margin: 0;
-            font: 16px system-ui, sans-serif;
-            background: var(--bg);
-            color: var(--ink)
-        }
-
-        main {
-            max-width: 480px;
-            margin: auto;
-            height: 100dvh;
-            display: flex;
-            flex-direction: column;
-            background: var(--card);
-            padding: 12px;
-            gap: 8px
-        }
-
-        h1 {
-            margin: 0;
-            font-size: 22px
-        }
-
-        input,
-        button {
-            font: inherit;
-            padding: 10px;
-            border: 1px solid var(--line);
-            border-radius: 8px
-        }
-
-        input {
-            min-width: 0;
-            flex: 1
-        }
-
-        button {
-            background: var(--me);
-            color: #fff;
-            cursor: pointer
-        }
-
-        .row {
-            display: flex;
-            gap: 8px
-        }
-
-        #auth,
-        #chat {
-            display: flex;
-            flex-direction: column;
-            gap: 8px
-        }
-
-        #chat {
-            flex: 1;
-            min-height: 0
-        }
-
-        #msgs {
-            flex: 1;
-            overflow-y: auto;
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            border-block: 1px solid var(--line);
-            padding: 8px 0
-        }
-
-        .m {
-            max-width: 80%;
-            padding: 8px 12px;
-            border-radius: 14px;
-            background: var(--bg);
-            align-self: flex-start;
-            overflow-wrap: anywhere
-        }
-
-        .m.mine {
-            background: var(--me);
-            color: #fff;
-            align-self: flex-end
-        }
-
-        #people {
-            display: flex;
-            gap: 6px;
-            overflow-x: auto;
-            flex-shrink: 0
-        }
-
-        #people button {
-            background: var(--bg);
-            color: var(--ink)
-        }
-
-        [hidden] {
-            display: none !important
-        }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seedhi Baat</title>
+<style>
+:root{--bg:#eef3f1;--card:#fff;--ink:#14302b;--line:#cbdad5;--me:#0f6b5c}
+*{box-sizing:border-box}
+body{margin:0;font:16px system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:480px;margin:auto;height:100dvh;display:flex;flex-direction:column;background:var(--card);padding:12px;gap:8px}
+h1{margin:0;font-size:22px}
+input,button{font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px}
+input{min-width:0;flex:1}
+button{background:var(--me);color:#fff;cursor:pointer}
+.row{display:flex;gap:8px}
+#auth,#chat{display:flex;flex-direction:column;gap:8px}
+#chat{flex:1;min-height:0}
+#msgs{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;border-block:1px solid var(--line);padding:8px 0}
+.m{max-width:80%;padding:8px 12px;border-radius:14px;background:var(--bg);align-self:flex-start;overflow-wrap:anywhere}
+.m.mine{background:var(--me);color:#fff;align-self:flex-end}
+#people{display:flex;gap:6px;overflow-x:auto;flex-shrink:0}
+#people button{background:var(--bg);color:var(--ink)}
+[hidden]{display:none!important}
+</style>
 </head>
-
 <body>
-    <main>
-        <h1>Seedhi Baat</h1>
+<main>
+  <h1>Seedhi Baat</h1>
 
-        <div id="auth">
-            <input id="user" placeholder="Username (a-z, 0-9, _)" autocomplete="username">
-            <input id="pass" type="password" placeholder="Password (kam se kam 6)">
-            <div class="row">
-                <button id="login">Login</button>
-                <button id="signup">Naya account banao</button>
-            </div>
-        </div>
+  <div id="auth">
+    <input id="user" placeholder="Apna username">
+    <button id="login">Login</button>
+  </div>
 
-        <div id="chat" hidden>
-            <div class="row"><span id="me" style="flex:1;align-self:center"></span><button id="logout">Logout</button>
-            </div>
-            <div class="row"><input id="search" placeholder="Dost ka username"><button id="find">Search</button></div>
-            <div id="people"></div>
-            <b id="with">Kisi ko search karo</b>
-            <div id="msgs"></div>
-            <div class="row"><input id="text" placeholder="Message likho" maxlength="1000"><button
-                    id="send">Send</button></div>
-        </div>
-    </main>
+  <div id="chat" hidden>
+    <div class="row"><span id="me" style="flex:1;align-self:center"></span><button id="logout">Logout</button></div>
+    <div class="row"><input id="search" placeholder="Dost ka username"><button id="find">Search</button></div>
+    <div id="people"></div>
+    <b id="with">Kisi ko search karo</b>
+    <div id="msgs"></div>
+    <div class="row"><input id="text" placeholder="Message likho" maxlength="1000"><button id="send">Send</button></div>
+  </div>
+</main>
 
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-    <script>
-        // Yahan apni Supabase details daalo
-        const SUPABASE_URL = "https://uhgczatwngvenmnekhik.supabase.co";
-        const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVoZ2N6YXR3bmd2ZW5tbmVraGlrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkxMjgzMDksImV4cCI6MjEwNDcwNDMwOX0.nCrewl3i7AamfzaNuphWo5euxyyvzJr6JUxEfXZRnZ0";
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// Yahan apni Supabase details daalo
+const SUPABASE_URL = "https://uhgczatwngvenmnekhik.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVoZ2N6YXR3bmd2ZW5tbmVraGlrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkxMjgzMDksImV4cCI6MjEwNDcwNDMwOX0.nCrewl3i7AamfzaNuphWo5euxyyvzJr6JUxEfXZRnZ0";
 
-        const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-        const $ = id => document.getElementById(id);
-        let me = null, other = null, names = {};
-        const seen = new Set();
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = id => document.getElementById(id);
+let me = null, other = null, names = {};
+const seen = new Set();
 
-        async function auth(isNew) {
-            const username = $("user").value.trim().toLowerCase();
-            const password = $("pass").value;
-            if (!/^[a-z0-9_]{3,20}$/.test(username)) return alert("Username 3-20 characters: a-z, 0-9, _");
-            const email = username + "@seedhibaat.app"; // sirf login ke liye nakli email
-            const { data, error } = isNew
-                ? await db.auth.signUp({ email, password, options: { data: { username } } })
-                : await db.auth.signInWithPassword({ email, password });
-            if (error) return alert(error.message);
-            if (data.session) start(data.session.user);
-            else alert("Supabase me 'Confirm email' band karo");
-        }
+async function findUser(name) {
+  const { data, error } = await db.from("chat_users").select("username")
+    .eq("username", name.trim().toLowerCase()).maybeSingle();
+  if (error) alert(error.message);
+  return data && data.username;
+}
 
-        async function start(user) {
-            if (me) return;
-            me = user;
-            $("auth").hidden = true;
-            $("chat").hidden = false;
-            $("me").textContent = "Aap: " + me.user_metadata.username;
+async function login(name) {
+  const found = await findUser(name);
+  if (!found) return alert("Ye username database me nahi hai");
+  me = found;
+  localStorage.setItem("chatUser", me);
+  $("auth").hidden = true;
+  $("chat").hidden = false;
+  $("me").textContent = "Aap: " + me;
 
-            db.channel("inbox")
-                .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, async p => {
-                    const m = p.new;
-                    const partner = m.sender === me.id ? m.receiver : m.sender;
-                    if (other && partner === other.id) show(m);
-                    else if (m.receiver === me.id) await addPerson(partner, true);
-                })
-                .subscribe();
+  db.channel("inbox")
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_messages" }, p => {
+      const m = p.new;
+      if (m.sender !== me && m.receiver !== me) return;
+      const partner = m.sender === me ? m.receiver : m.sender;
+      if (other === partner) show(m);
+      else if (m.receiver === me) addPerson(partner, true);
+    })
+    .subscribe();
 
-            // purani chats wale log
-            const { data } = await db.from("messages").select("sender,receiver").order("id", { ascending: false }).limit(200);
-            for (const m of data || []) await addPerson(m.sender === me.id ? m.receiver : m.sender);
-        }
+  const { data } = await db.from("chat_messages").select("sender,receiver")
+    .or(`sender.eq.${me},receiver.eq.${me}`).order("id", { ascending: false }).limit(200);
+  (data || []).forEach(m => addPerson(m.sender === me ? m.receiver : m.sender));
+}
 
-        async function addPerson(id, isNew) {
-            if (!names[id]) {
-                const { data } = await db.from("profiles").select("username").eq("id", id).single();
-                if (!data) return;
-                names[id] = data.username;
-            }
-            let b = $("p-" + id);
-            if (!b) {
-                b = document.createElement("button");
-                b.id = "p-" + id;
-                b.onclick = () => openChat(id);
-                $("people").append(b);
-            }
-            b.textContent = names[id] + (isNew ? " (naya)" : "");
-        }
+function addPerson(name, isNew) {
+  let b = $("p-" + name);
+  if (!b) {
+    b = document.createElement("button");
+    b.id = "p-" + name;
+    b.onclick = () => openChat(name);
+    $("people").append(b);
+  }
+  b.textContent = name + (isNew ? " (naya)" : "");
+}
 
-        async function openChat(id) {
-            other = { id };
-            await addPerson(id);
-            $("with").textContent = "Chat: " + names[id];
-            $("msgs").replaceChildren();
-            seen.clear();
-            const { data, error } = await db.from("messages").select("*")
-                .or(`and(sender.eq.${me.id},receiver.eq.${id}),and(sender.eq.${id},receiver.eq.${me.id})`)
-                .order("id", { ascending: false }).limit(100);
-            if (error) return alert(error.message);
-            if (other.id === id) data.reverse().forEach(show);
-        }
+async function openChat(name) {
+  other = name;
+  addPerson(name);
+  $("with").textContent = "Chat: " + name;
+  $("msgs").replaceChildren();
+  seen.clear();
+  const { data, error } = await db.from("chat_messages").select("*")
+    .or(`and(sender.eq.${me},receiver.eq.${name}),and(sender.eq.${name},receiver.eq.${me})`)
+    .order("id", { ascending: false }).limit(100);
+  if (error) return alert(error.message);
+  if (other === name) data.reverse().forEach(show);
+}
 
-        function show(m) {
-            if (seen.has(m.id)) return;
-            seen.add(m.id);
-            const d = document.createElement("div");
-            d.className = "m" + (m.sender === me.id ? " mine" : "");
-            d.textContent = m.body;
-            $("msgs").append(d);
-            $("msgs").scrollTop = $("msgs").scrollHeight;
-        }
+function show(m) {
+  if (seen.has(m.id)) return;
+  seen.add(m.id);
+  const d = document.createElement("div");
+  d.className = "m" + (m.sender === me ? " mine" : "");
+  d.textContent = m.body;
+  $("msgs").append(d);
+  $("msgs").scrollTop = $("msgs").scrollHeight;
+}
 
-        $("find").onclick = async () => {
-            const q = $("search").value.trim().toLowerCase();
-            const { data } = await db.from("profiles").select("id").eq("username", q).maybeSingle();
-            if (!data) return alert("Username nahi mila");
-            if (data.id === me.id) return alert("Ye aapka hi username hai");
-            openChat(data.id);
-        };
+$("find").onclick = async () => {
+  const found = await findUser($("search").value);
+  if (!found) return alert("Username nahi mila");
+  if (found === me) return alert("Ye aapka hi username hai");
+  openChat(found);
+};
 
-        async function send() {
-            const body = $("text").value.trim();
-            if (!body || !other) return;
-            $("text").value = "";
-            const { data, error } = await db.from("messages")
-                .insert({ sender: me.id, receiver: other.id, body }).select().single();
-            if (error) { $("text").value = body; return alert(error.message); }
-            if (data.receiver === other.id) show(data);
-        }
+async function send() {
+  const body = $("text").value.trim();
+  if (!body || !other) return;
+  $("text").value = "";
+  const { data, error } = await db.from("chat_messages")
+    .insert({ sender: me, receiver: other, body }).select().single();
+  if (error) { $("text").value = body; return alert(error.message); }
+  if (data.receiver === other) show(data);
+}
 
-        $("send").onclick = send;
-        $("text").onkeydown = e => { if (e.key === "Enter") send(); };
-        $("login").onclick = () => auth(false);
-        $("signup").onclick = () => auth(true);
-        $("logout").onclick = async () => { await db.auth.signOut(); location.reload(); };
-        db.auth.getSession().then(({ data }) => { if (data.session) start(data.session.user); });
-    </script>
+$("send").onclick = send;
+$("text").onkeydown = e => { if (e.key === "Enter") send(); };
+$("login").onclick = () => login($("user").value);
+$("user").onkeydown = e => { if (e.key === "Enter") login($("user").value); };
+$("logout").onclick = () => { localStorage.removeItem("chatUser"); location.reload(); };
+if (localStorage.getItem("chatUser")) login(localStorage.getItem("chatUser"));
+</script>
 </body>
-
 </html>
