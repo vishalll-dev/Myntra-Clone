@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3D Scroll Animation</title>
+  <link rel="icon" href="data:,">
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: #080808;
+      color: white;
+      font-family: Arial, sans-serif;
+      overflow-x: hidden;
+    }
+
+    .section {
+      height: 100vh;
+      padding: 60px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .section h1 {
+      font-size: clamp(40px, 8vw, 100px);
+    }
+
+    .section p {
+      font-size: 20px;
+      margin-top: 20px;
+      color: #aaa;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100vh;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    canvas {
+      display: block;
+    }
+
+    .scroll-space {
+      height: 200vh;
+    }
+
+    .last {
+      background: #151515;
+    }
+
+    #status-box {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 20;
+      max-width: 340px;
+      padding: 14px 18px;
+      border-radius: 10px;
+      background: rgba(20, 20, 20, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #eee;
+      font-size: 14px;
+      line-height: 1.5;
+      display: none;
+    }
+
+    #status-box.visible {
+      display: block;
+    }
+
+    #status-box button {
+      margin-top: 10px;
+      padding: 8px 14px;
+      border: none;
+      border-radius: 6px;
+      background: #fff;
+      color: #111;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    #status-box button:hover {
+      background: #ddd;
+    }
+
+    #model-file-input {
+      display: none;
+    }
+  </style>
+</head>
+
+<body>
+
+  <section class="section">
+    <h1>Hello, <br>I am Vishal</h1>
+    <p>3d Developer, Shivank ka baap</p>
+  </section>
+
+  <div class="scroll-space">
+    <h1>This is my 3d Project</h1>
+  </div>
+
+  <section class="section last">
+    <h1>Vishalll</h1>
+    <p>कैसी बनी है?</p>
+  </section>
+
+  <div id="canvas-container"></div>
+
+  <div id="status-box">
+    <div id="status-text"></div>
+    <button id="pick-model-btn" type="button" style="display:none;">Select man.glb</button>
+    <input id="model-file-input" type="file" accept=".glb,.gltf">
+  </div>
+
+  <!-- Three.js -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+
+  <script type="module">
+
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+    gsap.registerPlugin(ScrollTrigger);
+
+    // Scene
+    const scene = new THREE.Scene();
+
+    // Camera
+    const camera = new THREE.PerspectiveCamera(
+      45,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      100
+    );
+
+    camera.position.z = 8;
+
+    // Renderer
+    const renderer = new THREE.WebGLRenderer({
+      alpha: true,
+      antialias: true
+    });
+
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+
+    document
+      .getElementById('canvas-container')
+      .appendChild(renderer.domElement);
+
+    // Lighting
+    const ambientLight = new THREE.AmbientLight(0xffffff, 1.4);
+    scene.add(ambientLight);
+
+    const hemisphereLight = new THREE.HemisphereLight(0xffffff, 0x333344, 1.0);
+    scene.add(hemisphereLight);
+
+    const directionalLight = new THREE.DirectionalLight(0xffffff, 2.2);
+    directionalLight.position.set(5, 5, 5);
+    scene.add(directionalLight);
+
+    const backLight = new THREE.DirectionalLight(0xffffff, 1.2);
+    backLight.position.set(-4, 3, -5);
+    scene.add(backLight);
+
+    // UI status helper
+    const statusBox = document.getElementById('status-box');
+    const statusText = document.getElementById('status-text');
+    const pickModelBtn = document.getElementById('pick-model-btn');
+    const modelFileInput = document.getElementById('model-file-input');
+
+    function showStatus(message, showPicker = false) {
+      statusText.textContent = message;
+      pickModelBtn.style.display = showPicker ? 'inline-block' : 'none';
+      statusBox.classList.add('visible');
+    }
+
+    function hideStatus() {
+      statusBox.classList.remove('visible');
+    }
+
+    // Load 3D Model
+    const loader = new GLTFLoader();
+    let modelGroup;
+    let scrollTimeline;
+
+    function getViewportSizeAtZ(z = 220) {
+      const distance = camera.position.z - z;
+      const vFov = THREE.MathUtils.degToRad(camera.fov);
+      const height = 2 * Math.tan(vFov / 2) * distance;
+      const width = height * camera.aspect;
+      return { width, height };
+    }
+
+    function setupModel(gltf) {
+      if (scrollTimeline) {
+        scrollTimeline.kill();
+        scrollTimeline = null;
+      }
+      if (modelGroup) {
+        scene.remove(modelGroup);
+      }
+
+      const model = gltf.scene;
+      modelGroup = new THREE.Group();
+
+      // Compute bounds and normalize size + center inside pivot group
+      const box = new THREE.Box3().setFromObject(model);
+      const size = box.getSize(new THREE.Vector3());
+      const maxDimension = Math.max(size.x, size.y, size.z) || 1;
+      const targetSize = 3.8;
+      const normalizedScale = targetSize / maxDimension;
+
+      model.scale.setScalar(normalizedScale);
+      model.updateMatrixWorld(true);
+      const scaledBox = new THREE.Box3().setFromObject(model);
+      const scaledCenter = scaledBox.getCenter(new THREE.Vector3());
+      model.position.sub(scaledCenter);
+
+      modelGroup.add(model);
+      scene.add(modelGroup);
+
+      buildScrollAnimation();
+      hideStatus();
+    }
+
+    function buildScrollAnimation() {
+      if (!modelGroup) return;
+
+      if (scrollTimeline) {
+        scrollTimeline.kill();
+      }
+
+      const { width } = getViewportSizeAtZ(0);
+      const isNarrow = window.innerWidth < 768;
+      const startX = isNarrow ? 0 : Math.min(2.4, width * 0.22);
+      const endX = isNarrow ? 0 : Math.min(2.0, width * 0.18);
+
+      // Starting transform: clearly framed on the right (no text overlap)
+      modelGroup.position.set(startX, 0, 0);
+      modelGroup.scale.setScalar(1);
+      modelGroup.rotation.set(0, -0.25, 0);
+
+      // Scroll Animation
+      scrollTimeline = gsap.timeline({
+        scrollTrigger: {
+          trigger: '.scroll-space',
+          start: 'top bottom',
+          end: 'bottom top',
+          scrub: 1
+        }
+      });
+
+      scrollTimeline.to(modelGroup.position, {
+        x: endX,
+        y: -0.2,
+        z: 0,
+        ease: 'none'
+      }, 0);
+
+      scrollTimeline.to(modelGroup.scale, {
+        x: 1.25,
+        y: 1.25,
+        z: 1.25,
+        ease: 'none'
+      }, 0);
+
+      scrollTimeline.to(modelGroup.rotation, {
+        y: Math.PI * 2 - 0.25,
+        x: Math.PI * 0.08,
+        ease: 'none'
+      }, 0);
+
+      ScrollTrigger.refresh();
+    }
+
+    function handleLoadError(error) {
+      console.error('Model loading error:', error);
+      if (window.location.protocol === 'file:') {
+        showStatus(
+          'Browser blocked man.glb because page.html was opened directly (file://). Run start.bat to open via local server, or select man.glb below.',
+          true
+        );
+      } else {
+        showStatus(
+          'Could not load man.glb. Make sure man.glb is in the same folder as page.html, or select it below.',
+          true
+        );
+      }
+    }
+
+    pickModelBtn.addEventListener('click', () => {
+      modelFileInput.click();
+    });
+
+    modelFileInput.addEventListener('change', (event) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      showStatus('Loading ' + file.name + '...');
+      const reader = new FileReader();
+      reader.onload = () => {
+        loader.parse(
+          reader.result,
+          '',
+          (gltf) => setupModel(gltf),
+          (err) => handleLoadError(err)
+        );
+      };
+      reader.onerror = () => handleLoadError(reader.error);
+      reader.readAsArrayBuffer(file);
+    });
+
+    showStatus('Loading man.glb...');
+
+    loader.load(
+      './man.glb',
+      (gltf) => setupModel(gltf),
+      undefined,
+      (error) => handleLoadError(error)
+    );
+
+    // Responsive
+    window.addEventListener('resize', () => {
+
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+
+      renderer.setSize(
+        window.innerWidth,
+        window.innerHeight
+      );
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+      buildScrollAnimation();
+
+    });
+
+    // Render Loop
+    function animate() {
+
+      requestAnimationFrame(animate);
+
+      renderer.render(scene, camera);
+
+    }
+
+    animate();
+
+  </script>
+
+
+</body>
+</html>
