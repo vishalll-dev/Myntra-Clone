@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scroll Boy</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Baloo 2',system-ui,sans-serif;background:#bfe3ff;color:#1d2340}
+canvas{position:fixed;inset:0}
+section{position:relative;height:100vh;padding:6vh 6vw;box-sizing:border-box;pointer-events:none}
+section:last-of-type{color:#fff}
+h1{font-size:clamp(2.4rem,7vw,5rem);margin:0;line-height:1.1}
+p{font-size:1.2rem;margin:0}
+#pick{position:fixed;bottom:20px;left:20px;background:#fff;color:#1d2340;padding:14px;border-radius:10px;z-index:2}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<section><h1>Standing</h1><p>Neeche scroll karo</p></section>
+<section><h1>Sitting</h1><p>Thoda baith jaate hain</p></section>
+<section><h1>Lie down</h1><p>Ab aaram, good night</p></section>
+<div id="pick">Loading toy.glb…</div>
+
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+
+// ===== Colors yahan badlo =====
+const C = {skin:'#f1c29b', hair:'#2b1a12', eyes:'#1c1310', mouth:'#b0444c',
+  shirt:'#e5533d', pants:'#2f4c80', cuff:'#223a63', shoe:'#d92f45', sole:'#ffffff'};
+// toy.glb ke andar ke animation clips: stand, sit, lie
+const CLIPS = ['contact-idle', 'idle', 'sleeping'];
+const YAW = [1.25, .75, 0];          // har pose mein model ka ghumav
+const TILT = [0, 0, -Math.PI/2];     // lie down = 90 degree
+
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.shadowMap.enabled = true;
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, .1, 100);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x886655, 2));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(3, 8, 6); sun.castShadow = true; scene.add(sun);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({opacity:.2}));
+floor.rotation.x = -Math.PI/2; floor.receiveShadow = true; scene.add(floor);
+
+const yaw = new THREE.Group(), pos = new THREE.Group(), tilt = new THREE.Group();
+scene.add(yaw); yaw.add(pos); pos.add(tilt);
+
+function resize(){
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+  const d = Math.max(11, 8.5/camera.aspect);
+  camera.position.set(0, 1.8 + d*.2, d); camera.lookAt(0, 1.9, 0);
+}
+addEventListener('resize', resize); resize();
+
+function box(w,h,d,x,y,z,color,parent){
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), new THREE.MeshStandardMaterial({color}));
+  m.position.set(x,y,z); m.castShadow = m.receiveShadow = true; parent.add(m);
+}
+
+// Har vertex ko body part ke hisaab se color
+function paint(mesh){
+  const g = mesh.geometry, p = g.attributes.position, idx = g.index.array, n = mesh.name;
+  const root = [...Array(p.count).keys()];
+  const find = i => { while(root[i] !== i) i = root[i] = root[root[i]]; return i; };
+  for(let i=0;i<idx.length;i+=3){ root[find(idx[i])] = find(idx[i+1]); root[find(idx[i+2])] = find(idx[i+1]); }
+  const size = {}; for(let i=0;i<p.count;i++) size[find(i)] = (size[find(i)]||0)+1;
+  const head = mesh.skeleton.bones.findIndex(b => b.name === 'headBone');
+  const v = new THREE.Vector3(), col = new THREE.Color(), arr = [];
+  for(let i=0;i<p.count;i++){
+    v.fromBufferAttribute(p,i);
+    let c = C.skin;
+    if(n==='black') c = C.pants;
+    if(n==='white') c = C.sole;
+    if(n==='gray') c = v.y < 2.65 ? C.shoe : v.y < 3.4 ? C.cuff : C.shirt;
+    // head mesh: 393 = chehra, 172 aur 181 = kaan, baaki baal
+    if(n==='head') c = [393,172,181].includes(size[find(i)]) ? C.skin : C.hair;
+    if(n==='face') c = v.applyMatrix4(mesh.skeleton.boneInverses[head]).y < .02 ? C.mouth : C.eyes;
+    col.set(c); arr.push(col.r, col.g, col.b);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(arr,3));
+  mesh.material = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.75, side:THREE.DoubleSide});
+  mesh.castShadow = true; mesh.frustumCulled = false;
+}
+
+function start(gltf){
+  document.getElementById('pick').remove();
+  const meshes = [];
+  gltf.scene.traverse(o => { if(o.isSkinnedMesh) meshes.push(o); });
+  meshes.forEach(paint);
+  tilt.add(gltf.scene);
+
+  const mixer = new THREE.AnimationMixer(gltf.scene);
+  const acts = CLIPS.map(n => mixer.clipAction(THREE.AnimationClip.findByName(gltf.animations, n)).play());
+  const hips = gltf.scene.getObjectByName('hipsBone');
+  const chair = new THREE.Group(), bed = new THREE.Group();
+
+  // Har pose ko naap ke floor / chair / bed par sahi jagah rakhna
+  const offs = CLIPS.map((_, k) => {
+    acts.forEach((a,i) => a.setEffectiveWeight(i===k ? 1 : 0));
+    mixer.update(.01); tilt.rotation.z = TILT[k]; scene.updateMatrixWorld(true);
+    const b = new THREE.Box3(), v = new THREE.Vector3();
+    meshes.forEach(m => { for(let i=0;i<m.geometry.attributes.position.count;i++){
+      v.fromBufferAttribute(m.geometry.attributes.position,i);
+      m.applyBoneTransform(i,v); b.expandByPoint(v.applyMatrix4(m.matrixWorld));
+    }});
+    const c = b.getCenter(new THREE.Vector3());
+    const off = new THREE.Vector3(-c.x, -b.min.y + (k===2 ? .55 : 0), -c.z);
+    if(k===1){
+      const h = hips.getWorldPosition(new THREE.Vector3()).add(off), top = h.y - .3;
+      box(1, .16, 1.2, h.x+.1, top-.08, h.z, '#a8672f', chair);
+      box(.14, 1.3, 1.2, h.x+.65, top+.6, h.z, '#a8672f', chair);
+      for(const x of [-.3,.5]) for(const z of [-.5,.5]) box(.12, top, .12, h.x+x, top/2, h.z+z, '#7c481f', chair);
+    }
+    return off;
+  });
+  box(5, .45, 2, 0, .3, 0, '#6c7fd8', bed);
+  box(1, .18, 1.5, 1.8, .55, 0, '#ffffff', bed);
+  yaw.add(chair, bed);
+
+  const sky = ['#bfe3ff','#ffd9a0','#232850'].map(c => new THREE.Color(c)), bg = new THREE.Color();
+  const clock = new THREE.Clock();
+  let p = 0;
+  renderer.setAnimationLoop(() => {
+    const dt = clock.getDelta();
+    const goal = 2 * scrollY / Math.max(1, document.body.scrollHeight - innerHeight);
+    p = THREE.MathUtils.damp(p, Math.min(2, Math.max(0, goal)), 6, dt);
+    const a = Math.min(1, Math.floor(p)), b = a+1;
+    const t = THREE.MathUtils.smoothstep(p-a, .15, .85);
+    const w = [0,0,0]; w[a] = 1-t; w[b] = t;
+    acts.forEach((x,i) => x.setEffectiveWeight(w[i]));
+    mixer.update(dt);
+    pos.position.lerpVectors(offs[a], offs[b], t);
+    tilt.rotation.z = THREE.MathUtils.lerp(TILT[a], TILT[b], t);
+    yaw.rotation.y = THREE.MathUtils.lerp(YAW[a], YAW[b], t);
+    chair.scale.setScalar(Math.max(.001, w[1])); chair.visible = w[1] > .01;
+    bed.scale.setScalar(Math.max(.001, w[2])); bed.visible = w[2] > .01;
+    document.body.style.background = '#' + bg.lerpColors(sky[a], sky[b], t).getHexString();
+    renderer.render(scene, camera);
+  });
+}
+
+const loader = new GLTFLoader();
+loader.load('toy.glb', start, undefined, () => {
+  // Double click se khola ho to browser auto load block karta hai, isliye file chuno
+  const el = document.getElementById('pick');
+  el.innerHTML = 'toy.glb file chuno: <input type="file" accept=".glb">';
+  el.querySelector('input').onchange = async e =>
+    loader.parse(await e.target.files[0].arrayBuffer(), '', start);
+});
+</script>
+</body>
+</html>
